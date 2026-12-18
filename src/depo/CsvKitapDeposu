@@ -1,0 +1,121 @@
+package depo;
+
+import model.Kitap;
+import model.OkumaOturumu;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+public class CsvKitapDeposu implements KitapDeposu {
+    private static final Path VERI_KLASORU = Path.of("veri");
+    private static final Path KITAPLAR_YOLU = Path.of("veri", "kitaplar.csv");
+    private static final Path OTURUMLAR_YOLU = Path.of("veri", "oturumlar.csv");
+
+    @Override
+    public void kitaplariKaydet(List<Kitap> kitaplar) throws IOException {
+        if (Files.notExists(VERI_KLASORU)) {
+            Files.createDirectories(VERI_KLASORU);
+        }
+
+        try (BufferedWriter writer = Files.newBufferedWriter(KITAPLAR_YOLU, StandardCharsets.UTF_8)) {
+            writer.write("kitapkodu;baslik;yazar;tur;sayfaSayisi;durum;puan");
+            writer.newLine();
+            for (Kitap kitap : kitaplar) {
+                writer.write(kitap.csvSatirinaCevir());
+                writer.newLine();
+            }
+        }
+    }
+
+    @Override
+    public List<Kitap> kitaplariYukle() throws IOException {
+        List<Kitap> kitaplar = new ArrayList<>();
+        if (Files.notExists(KITAPLAR_YOLU)) {
+            return kitaplar;
+        }
+
+        int yuklenen = 0;
+        int atlanan = 0;
+        int satirNo = 0;
+
+        try (BufferedReader reader = Files.newBufferedReader(KITAPLAR_YOLU, StandardCharsets.UTF_8)) {
+            String satir;
+            while ((satir = reader.readLine()) != null) {
+                satirNo++;
+                if (satirNo == 1) {
+                    continue; // Başlık satırını atla
+                }
+                if (satir.isBlank()) {
+                    continue;
+                }
+                try {
+                    kitaplar.add(Kitap.csvSatirindanOlustur(satir));
+                    yuklenen++;
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Uyarı: kitaplar.csv " + satirNo + ". satır atlandı: " + e.getMessage());
+                    atlanan++;
+                }
+            }
+        }
+
+        System.out.println("kitaplar.csv yüklendi. Yüklenen: " + yuklenen + ", Atlanan: " + atlanan);
+        return kitaplar;
+    }
+
+    @Override
+    public void oturumlariKaydet(List<OkumaOturumu> oturumlar) throws IOException {
+        if (Files.notExists(VERI_KLASORU)) {
+            Files.createDirectories(VERI_KLASORU);
+        }
+
+        try (BufferedWriter writer = Files.newBufferedWriter(OTURUMLAR_YOLU, StandardCharsets.UTF_8)) {
+            writer.write("kitapkodu;tarih;okunanSayfa");
+            writer.newLine();
+            for (OkumaOturumu oturum : oturumlar) {
+                writer.write(oturum.csvSatirinaCevir());
+                writer.newLine();
+            }
+        }
+    }
+
+    @Override
+    public List<OkumaOturumu> oturumlariYukle() throws IOException {
+        List<OkumaOturumu> oturumlar = new ArrayList<>();
+        if (Files.notExists(OTURUMLAR_YOLU)) {
+            return oturumlar;
+        }
+
+        int yuklenen = 0;
+        int atlanan = 0;
+        int satirNo = 0;
+
+        try (BufferedReader reader = Files.newBufferedReader(OTURUMLAR_YOLU, StandardCharsets.UTF_8)) {
+            String satir;
+            while ((satir = reader.readLine()) != null) {
+                satirNo++;
+                if (satirNo == 1) {
+                    continue; // Başlık satırını atla
+                }
+                if (satir.isBlank()) {
+                    continue;
+                }
+                try {
+                    oturumlar.add(OkumaOturumu.csvSatirindanOlustur(satir));
+                    yuklenen++;
+                } catch (IllegalArgumentException e) {
+                    System.out.println("Uyarı: oturumlar.csv " + satirNo + ". satır atlandı: " + e.getMessage());
+                    atlanan++;
+                }
+            }
+        }
+
+        System.out.println("oturumlar.csv yüklendi. Yüklenen: " + yuklenen + ", Atlanan: " + atlanan);
+        return oturumlar;
+    }
+}
