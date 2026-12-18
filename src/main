@@ -1,0 +1,289 @@
+import depo.CsvKitapDeposu;
+import depo.KitapDeposu;
+import model.Kitap;
+import model.OkumaDurumu;
+import model.OkumaOturumu;
+import model.Tur;
+import servis.Kitaplik;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.*;
+
+public class Main {
+    private static final Scanner scanner = new Scanner(System.in);
+
+    public static void main(String[] args) {
+        System.out.println("BPR217 Ödev 5 | Samet Eren Gürpınar | 250053426");
+
+        KitapDeposu depo = new CsvKitapDeposu();
+        Kitaplik kitaplik;
+
+        try {
+            List<Kitap> kitaplar = depo.kitaplariYukle();
+            List<OkumaOturumu> oturumlar = depo.oturumlariYukle();
+            kitaplik = new Kitaplik(kitaplar, oturumlar);
+        } catch (IOException e) {
+            System.out.println("Veriler yüklenirken hata oluştu: " + e.getMessage());
+            kitaplik = new Kitaplik(new ArrayList<>(), new ArrayList<>());
+        }
+
+        boolean devam = true;
+        while (devam) {
+            menuyuYazdir();
+            String secim = scanner.nextLine().trim();
+
+            try {
+                switch (secim) {
+                    case "1" -> kitapEkleMenusu(kitaplik);
+                    case "2" -> kitaplariListeleMenusu(kitaplik);
+                    case "3" -> kitaplariFiltreleMenusu(kitaplik);
+                    case "4" -> oturumEkleMenusu(kitaplik);
+                    case "5" -> puanVerMenusu(kitaplik);
+                    case "6" -> istatistikleriGoster(kitaplik);
+                    case "7" -> kitapSilMenusu(kitaplik);
+                    case "8" -> kaydet(depo, kitaplik);
+                    case "0" -> {
+                        kaydet(depo, kitaplik);
+                        System.out.println("Çıkış yapılıyor...");
+                        devam = false;
+                    }
+                    default -> System.out.println("Geçersiz seçim! Lütfen 0-8 arası bir değer girin.");
+                }
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                System.out.println("Hata: " + e.getMessage());
+            }
+        }
+    }
+
+    private static void menuyuYazdir() {
+        System.out.println("\n--- OKUMA GÜNLÜĞÜ MENÜ ---");
+        System.out.println("1) Kitap ekle");
+        System.out.println("2) Kitapları listele");
+        System.out.println("3) Kitapları filtrele");
+        System.out.println("4) Okuma oturumu ekle");
+        System.out.println("5) Puan ver");
+        System.out.println("6) İstatistikler");
+        System.out.println("7) Kitap sil");
+        System.out.println("8) Kaydet");
+        System.out.println("0) Kaydet ve çık");
+        System.out.print("Seçiminiz: ");
+    }
+
+    private static void kitapEkleMenusu(Kitaplik kitaplik) {
+        System.out.print("Kitap Kodu (ör. KT-007): ");
+        String kod = scanner.nextLine().trim();
+
+        System.out.print("Başlık: ");
+        String baslik = scanner.nextLine();
+
+        System.out.print("Yazar: ");
+        String yazar = scanner.nextLine();
+
+        Tur tur = turSec();
+        int sayfaSayisi = tamSayiOku("Sayfa sayısı (1-3000): ");
+
+        Kitap yeniKitap = new Kitap(kod, baslik, yazar, tur, sayfaSayisi);
+        kitaplik.kitapEkle(yeniKitap);
+        System.out.println("Kitap başarıyla eklendi: " + yeniKitap);
+    }
+
+    private static void kitaplariListeleMenusu(Kitaplik kitaplik) {
+        System.out.println("\n--- Sıralama Seçenekleri ---");
+        System.out.println("1) Başlığa göre (A-Z)");
+        System.out.println("2) Önce türe sonra başlığa göre");
+        System.out.println("3) Sayfa sayısına göre (büyükten küçüğe)");
+        System.out.print("Seçiminiz: ");
+        String secim = scanner.nextLine().trim();
+
+        List<Kitap> sirali = switch (secim) {
+            case "1" -> kitaplik.sirala(Comparator.comparing(Kitap::getBaslik, String.CASE_INSENSITIVE_ORDER));
+            case "2" -> kitaplik.sirala(Comparator.comparing(Kitap::getTur)
+                    .thenComparing(Kitap::getBaslik, String.CASE_INSENSITIVE_ORDER));
+            case "3" -> kitaplik.sirala(Comparator.comparingInt(Kitap::getSayfaSayisi).reversed());
+            default -> {
+                System.out.println("Geçersiz sıralama seçimi.");
+                yield null;
+            }
+        };
+
+        if (sirali != null) {
+            listeyiYazdir(sirali);
+        }
+    }
+
+    private static void kitaplariFiltreleMenusu(Kitaplik kitaplik) {
+        System.out.println("\n--- Filtreleme Seçenekleri ---");
+        System.out.println("1) Biten kitaplar");
+        System.out.println("2) 300 sayfadan uzun kitaplar");
+        System.out.println("3) Seçilen türdeki kitaplar");
+        System.out.println("4) Yazar adına göre ara");
+        System.out.print("Seçiminiz: ");
+        String secim = scanner.nextLine().trim();
+
+        List<Kitap> sonuc = switch (secim) {
+            case "1" -> kitaplik.filtrele(kitap -> kitap.getDurum() == OkumaDurumu.BITTI);
+            case "2" -> kitaplik.filtrele(kitap -> kitap.getSayfaSayisi() > 300);
+            case "3" -> {
+                Tur secilenTur = turSec();
+                yield kitaplik.filtrele(kitap -> kitap.getTur() == secilenTur);
+            }
+            case "4" -> {
+                System.out.print("Yazar adında aranacak metin: ");
+                String aranan = scanner.nextLine().trim().toLowerCase(Locale.forLanguageTag("tr"));
+                yield kitaplik.filtrele(kitap -> kitap.getYazar().toLowerCase(Locale.forLanguageTag("tr")).contains(aranan));
+            }
+            default -> {
+                System.out.println("Geçersiz filtre seçimi.");
+                yield null;
+            }
+        };
+
+        if (sonuc != null) {
+            listeyiYazdir(sonuc);
+        }
+    }
+
+    private static void oturumEkleMenusu(Kitaplik kitaplik) {
+        System.out.print("Kitap Kodu: ");
+        String kod = scanner.nextLine().trim();
+
+        System.out.print("Tarih (yyyy-aa-gg, boş bırakılırsa bugün): ");
+        String tarihStr = scanner.nextLine().trim();
+        LocalDate tarih;
+        if (tarihStr.isEmpty()) {
+            tarih = LocalDate.now();
+        } else {
+            try {
+                tarih = LocalDate.parse(tarihStr);
+            } catch (DateTimeParseException e) {
+                throw new IllegalArgumentException("Geçersiz tarih biçimi! (Örnek: 2026-12-18)");
+            }
+        }
+
+        int sayfa = tamSayiOku("Okunan sayfa sayısı: ");
+        kitaplik.oturumEkle(kod, tarih, sayfa);
+        System.out.println("Okuma oturumu eklendi.");
+    }
+
+    private static void puanVerMenusu(Kitaplik kitaplik) {
+        System.out.print("Puan verilecek Kitap Kodu: ");
+        String kod = scanner.nextLine().trim();
+        int puan = tamSayiOku("Puan (1-5): ");
+        kitaplik.puanVer(kod, puan);
+        System.out.println("Puan kaydedildi.");
+    }
+
+    private static void kitapSilMenusu(Kitaplik kitaplik) {
+        System.out.print("Silinecek Kitap Kodu: ");
+        String kod = scanner.nextLine().trim();
+        kitaplik.kitapSil(kod);
+        System.out.println("Kitap ve ilgili tüm oturumlar silindi.");
+    }
+
+    private static void istatistikleriGoster(Kitaplik kitaplik) {
+        List<Kitap> kitaplar = kitaplik.getKitaplar();
+        System.out.println("\n--- İSTATİSTİKLER ---");
+        System.out.println("Toplam kitap sayısı: " + kitaplar.size());
+
+        // Duruma göre kitap sayıları
+        Map<OkumaDurumu, Integer> durumSayilari = new EnumMap<>(OkumaDurumu.class);
+        for (OkumaDurumu durum : OkumaDurumu.values()) {
+            durumSayilari.put(durum, 0);
+        }
+        for (Kitap kitap : kitaplar) {
+            durumSayilari.merge(kitap.getDurum(), 1, Integer::sum);
+        }
+        System.out.println("Duruma göre kitap sayıları:");
+        durumSayilari.forEach((durum, sayi) -> System.out.println("  - " + durum.getGorunenAd() + ": " + sayi));
+
+        // Tür bazında okunan sayfa
+        Map<Tur, Integer> turSayfalari = kitaplik.turBazindaOkunanSayfa();
+        System.out.println("Tür bazında okunan sayfa:");
+        if (turSayfalari.isEmpty()) {
+            System.out.println("  Henüz okuma oturumu kaydı yok.");
+        } else {
+            turSayfalari.forEach((tur, sayfa) -> System.out.println("  - " + tur.getGorunenAd() + ": " + sayfa + " sayfa"));
+        }
+
+        // Oturumlarda en çok sayfa okunan kitap
+        Map<String, List<OkumaOturumu>> oturumHaritasi = kitaplik.kitapBazindaOturumlar();
+        if (oturumHaritasi.isEmpty()) {
+            System.out.println("En çok okunan kitap: Henüz oturum yok.");
+        } else {
+            String enCokKod = null;
+            int maxSayfa = -1;
+            for (Map.Entry<String, List<OkumaOturumu>> giris : oturumHaritasi.entrySet()) {
+                int toplam = 0;
+                for (OkumaOturumu oturum : giris.getValue()) {
+                    toplam += oturum.okunanSayfa();
+                }
+                if (toplam > maxSayfa) {
+                    maxSayfa = toplam;
+                    enCokKod = giris.getKey();
+                }
+            }
+            Kitap enCokKitap = kitaplik.kitapBul(enCokKod);
+            String ad = (enCokKitap != null) ? enCokKitap.getBaslik() : enCokKod;
+            System.out.println("Oturumlarda en çok sayfa okunan kitap: " + ad + " (" + maxSayfa + " sayfa)");
+        }
+
+        // Puan verilmiş bitmiş kitapların ortalama puanı
+        int puanToplam = 0;
+        int puanAdet = 0;
+        for (Kitap kitap : kitaplar) {
+            if (kitap.getDurum() == OkumaDurumu.BITTI && kitap.getPuan() > 0) {
+                puanToplam += kitap.getPuan();
+                puanAdet++;
+            }
+        }
+        if (puanAdet == 0) {
+            System.out.println("Ortalama puan: Henüz puan verilmiş bitmiş kitap yok.");
+        } else {
+            double ortalama = (double) puanToplam / puanAdet;
+            System.out.printf("Puan verilmiş bitmiş kitapların ortalama puanı: %.2f (%d kitap)%n", ortalama, puanAdet);
+        }
+    }
+
+    private static void kaydet(KitapDeposu depo, Kitaplik kitaplik) {
+        try {
+            depo.kitaplariKaydet(kitaplik.getKitaplar());
+            depo.oturumlariKaydet(kitaplik.getOturumlar());
+            System.out.println("Veriler başarıyla kaydedildi.");
+        } catch (IOException e) {
+            System.out.println("Kaydetme sırasında hata oluştu: " + e.getMessage());
+        }
+    }
+
+    private static void listeyiYazdir(List<Kitap> kitaplar) {
+        if (kitaplar.isEmpty()) {
+            System.out.println("Gösterilecek kitap bulunamadı.");
+            return;
+        }
+        kitaplar.forEach(kitap -> System.out.println("  " + kitap));
+    }
+
+    private static Tur turSec() {
+        Tur[] turler = Tur.values();
+        System.out.println("Tür seçin:");
+        for (int i = 0; i < turler.length; i++) {
+            System.out.println((i + 1) + ") " + turler[i].getGorunenAd());
+        }
+        int secim = tamSayiOku("Tür numarası: ");
+        if (secim < 1 || secim > turler.length) {
+            throw new IllegalArgumentException("Geçersiz tür numarası.");
+        }
+        return turler[secim - 1];
+    }
+
+    private static int tamSayiOku(String mesaj) {
+        System.out.print(mesaj);
+        String giris = scanner.nextLine().trim();
+        try {
+            return Integer.parseInt(giris);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Lütfen geçerli bir tam sayı girin!");
+        }
+    }
+}
