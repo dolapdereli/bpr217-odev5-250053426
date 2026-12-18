@@ -1,0 +1,139 @@
+package model;
+
+public class Kitap {
+    private final String kitapKodu;
+    private String baslik;
+    private String yazar;
+    private Tur tur;
+    private int sayfaSayisi;
+    private OkumaDurumu durum;
+    private int puan;
+
+    // Yeni kitap ekleme yapıcısı
+    public Kitap(String kitapKodu, String baslik, String yazar, Tur tur, int sayfaSayisi) {
+        this(kitapKodu, baslik, yazar, tur, sayfaSayisi, OkumaDurumu.OKUNACAK, 0);
+    }
+
+    // Dosyadan yükleme yapıcısı
+    public Kitap(String kitapKodu, String baslik, String yazar, Tur tur, int sayfaSayisi, OkumaDurumu durum, int puan) {
+        if (kitapKodu == null || !kitapKodu.matches("KT-\\d{3}")) {
+            throw new IllegalArgumentException("Geçersiz kitap kodu biçimi (KT-000 olmalı): " + kitapKodu);
+        }
+        if (baslik == null || baslik.isBlank()) {
+            throw new IllegalArgumentException("Başlık boş olamaz.");
+        }
+        if (yazar == null || yazar.isBlank()) {
+            throw new IllegalArgumentException("Yazar boş olamaz.");
+        }
+
+        String temizBaslik = baslik.trim();
+        String temizYazar = yazar.trim();
+
+        if (temizBaslik.contains(";") || temizYazar.contains(";")) {
+            throw new IllegalArgumentException("Başlık veya yazar ';' karakteri içeremez.");
+        }
+        if (tur == null) {
+            throw new IllegalArgumentException("Tür null olamaz.");
+        }
+        if (sayfaSayisi < 1 || sayfaSayisi > 3000) {
+            throw new IllegalArgumentException("Sayfa sayısı 1 ile 3000 arasında olmalıdır: " + sayfaSayisi);
+        }
+        if (durum == null) {
+            throw new IllegalArgumentException("Okuma durumu null olamaz.");
+        }
+        if (puan < 0 || puan > 5) {
+            throw new IllegalArgumentException("Puan 0 ile 5 arasında olmalıdır: " + puan);
+        }
+        if (puan > 0 && durum != OkumaDurumu.BITTI) {
+            throw new IllegalArgumentException("Yalnızca bitmiş kitaplara puan verilebilir.");
+        }
+
+        this.kitapKodu = kitapKodu;
+        this.baslik = temizBaslik;
+        this.yazar = temizYazar;
+        this.tur = tur;
+        this.sayfaSayisi = sayfaSayisi;
+        this.durum = durum;
+        this.puan = puan;
+    }
+
+    public String getKitapKodu() { return kitapKodu; }
+    public String getBaslik() { return baslik; }
+    public String getYazar() { return yazar; }
+    public Tur getTur() { return tur; }
+    public int getSayfaSayisi() { return sayfaSayisi; }
+    public OkumaDurumu getDurum() { return durum; }
+    public int getPuan() { return puan; }
+
+    public void setDurum(OkumaDurumu durum) {
+        if (durum == null) {
+            throw new IllegalArgumentException("Durum null olamaz.");
+        }
+        this.durum = durum;
+    }
+
+    public void setPuan(int puan) {
+        if (puan < 1 || puan > 5) {
+            throw new IllegalArgumentException("Puan 1 ile 5 arasında olmalıdır.");
+        }
+        if (this.durum != OkumaDurumu.BITTI) {
+            throw new IllegalStateException("Yalnızca bitmiş kitaplara puan verilebilir.");
+        }
+        this.puan = puan;
+    }
+
+    public String csvSatirinaCevir() {
+        return kitapKodu + ";" + baslik + ";" + yazar + ";" + tur.name() + ";" + sayfaSayisi + ";" + durum.name() + ";" + puan;
+    }
+
+    public static Kitap csvSatirindanOlustur(String satir) {
+        if (satir == null || satir.isBlank()) {
+            throw new IllegalArgumentException("Satır boş.");
+        }
+        String[] parcalar = satir.split(";");
+        if (parcalar.length != 7) {
+            throw new IllegalArgumentException("Eksik veya fazla alan (7 alan bekleniyor, bulunan: " + parcalar.length + ")");
+        }
+
+        String kod = parcalar[0].trim();
+        String baslik = parcalar[1].trim();
+        String yazar = parcalar[2].trim();
+
+        Tur tur;
+        try {
+            tur = Tur.valueOf(parcalar[3].trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Bilinmeyen tür: " + parcalar[3].trim());
+        }
+
+        int sayfa;
+        try {
+            sayfa = Integer.parseInt(parcalar[4].trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Sayfa sayısı sayı değil: " + parcalar[4].trim());
+        }
+
+        OkumaDurumu durum;
+        try {
+            durum = OkumaDurumu.valueOf(parcalar[5].trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Bilinmeyen okuma durumu: " + parcalar[5].trim());
+        }
+
+        int puan;
+        try {
+            puan = Integer.parseInt(parcalar[6].trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Puan sayı değil: " + parcalar[6].trim());
+        }
+
+        return new Kitap(kod, baslik, yazar, tur, sayfa, durum, puan);
+    }
+
+    @Override
+    public String toString() {
+        String puanStr = puan == 0 ? "-" : puan + "/5";
+        return String.format("[%s] %s - %s | %s | %d sayfa | %s | Puan: %s",
+                kitapKodu, baslik, yazar, tur.getGorunenAd(), sayfaSayisi, durum.getGorunenAd(), puanStr);
+    }
+}
