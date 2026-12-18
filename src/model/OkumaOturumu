@@ -1,0 +1,50 @@
+package model;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+
+public record OkumaOturumu(String kitapKodu, LocalDate tarih, int okunanSayfa) {
+    public OkumaOturumu {
+        if (kitapKodu == null || !kitapKodu.matches("KT-\\d{3}")) {
+            throw new IllegalArgumentException("Geçersiz kitap kodu: " + kitapKodu);
+        }
+        if (tarih == null) {
+            throw new IllegalArgumentException("Tarih null olamaz.");
+        }
+        if (okunanSayfa <= 0) {
+            throw new IllegalArgumentException("Okunan sayfa sayısı pozitif olmalıdır: " + okunanSayfa);
+        }
+    }
+
+    public String csvSatirinaCevir() {
+        return kitapKodu + ";" + tarih + ";" + okunanSayfa;
+    }
+
+    public static OkumaOturumu csvSatirindanOlustur(String satir) {
+        if (satir == null || satir.isBlank()) {
+            throw new IllegalArgumentException("Satır boş.");
+        }
+        String[] parcalar = satir.split(";");
+        if (parcalar.length != 3) {
+            throw new IllegalArgumentException("Eksik veya fazla alan (3 alan bekleniyor, bulunan: " + parcalar.length + ")");
+        }
+
+        String kod = parcalar[0].trim();
+
+        LocalDate tarih;
+        try {
+            tarih = LocalDate.parse(parcalar[1].trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Geçersiz tarih biçimi (yyyy-aa-gg olmalı): " + parcalar[1].trim());
+        }
+
+        int sayfa;
+        try {
+            sayfa = Integer.parseInt(parcalar[2].trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Okunan sayfa sayı değil: " + parcalar[2].trim());
+        }
+
+        return new OkumaOturumu(kod, tarih, sayfa);
+    }
+}
